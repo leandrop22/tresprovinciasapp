@@ -1,6 +1,6 @@
 // Configuración de la aplicación
 const CONFIG = {
-    API_BASE_URL:`${window.location.origin}/tresprovinciasapp/server`,
+    API_BASE_URL: `${window.location.origin}/tresprovinciasapp/server`,
     STORAGE_KEY: 'tpapp_user'
 };
 
@@ -9,15 +9,17 @@ let appState = {
     isLoading: true,
     isLoggedIn: false,
     user: null,
-    currentScreen: 'loading'
+    currentScreen: 'loading',
+    currentModule: null 
 };
 
 // Elementos del DOM
 const elements = {
     loadingScreen: document.getElementById('loading-screen'),
     loginScreen: document.getElementById('login-screen'),
-    forgotPasswordScreen: document.getElementById('forgot-password-screen'), // NUEVO
+    forgotPasswordScreen: document.getElementById('forgot-password-screen'),
     mainAppScreen: document.getElementById('main-app-screen'),
+    sidebarLogo: document.getElementById('sidebar-logo'),
     loginForm: document.getElementById('login-form'),
     userIdInput: document.getElementById('userId'),
     passwordInput: document.getElementById('password'),
@@ -25,7 +27,6 @@ const elements = {
     loginText: document.getElementById('login-text'),
     loginSpinner: document.getElementById('login-spinner'),
     
-    // NUEVOS elementos
     googleLoginBtn: document.getElementById('google-login-btn'),
     forgotPasswordBtn: document.getElementById('forgot-password-btn'),
     forgotPasswordForm: document.getElementById('forgot-password-form'),
@@ -35,21 +36,18 @@ const elements = {
     recoverySpinner: document.getElementById('recovery-spinner'),
     backToLoginBtn: document.getElementById('back-to-login-btn'),
     
-    // Alertas originales
     errorAlert: document.getElementById('error-alert'),
     successAlert: document.getElementById('success-alert'),
-    welcomeAlert: document.getElementById('welcome-alert'),
+    welcomeAlert: document.getElementById('welcome-alert'), 
     errorMessage: document.getElementById('error-message'),
     successMessage: document.getElementById('success-message'),
     welcomeMessage: document.getElementById('welcome-message'),
     
-    // NUEVAS alertas para recuperación
     forgotErrorAlert: document.getElementById('forgot-error-alert'),
     forgotSuccessAlert: document.getElementById('forgot-success-alert'),
     forgotErrorMessage: document.getElementById('forgot-error-message'),
     forgotSuccessMessage: document.getElementById('forgot-success-message'),
 
-    // Elementos de la pantalla principal (originales)
     menuToggle: document.getElementById('menu-toggle'),
     mainNav: document.getElementById('main-nav'),
     logoutBtnMain: document.getElementById('logout-btn-main'),
@@ -59,35 +57,39 @@ const elements = {
     userProfileMain: document.getElementById('user-profile-main'),
     userEmailMain: document.getElementById('user-email-main'),
     userEmailRowMain: document.getElementById('user-email-row-main'),
+    
+    contentArea: document.getElementById('content-area'),
+    gotoMainBtn: document.getElementById('goto-main-btn'),
+    quotationCardsContainer: document.getElementById('quotation-cards'),
     cotizarVida: document.getElementById('cotizar-vida'),
     cotizarSepelio: document.getElementById('cotizar-sepelio')
 };
 
 // Utilidades
 const utils = {
-    // Mostrar/ocultar pantallas
+    
     showScreen(screenName) {
         // Ocultar todas las pantallas
-        elements.loadingScreen.classList.add('hidden');
-        elements.loginScreen.classList.add('hidden');
-        if (elements.forgotPasswordScreen) elements.forgotPasswordScreen.classList.add('hidden'); // NUEVO
-        elements.mainAppScreen.classList.add('hidden');
-
-        // Mostrar la pantalla deseada
-        if (screenName === 'loading') {
-            elements.loadingScreen.classList.remove('hidden');
-        } else if (screenName === 'login') {
-            elements.loginScreen.classList.remove('hidden');
-        } else if (screenName === 'forgotPassword' && elements.forgotPasswordScreen) { // NUEVO
-            elements.forgotPasswordScreen.classList.remove('hidden');
-        } else if (screenName === 'mainApp') {
-            elements.mainAppScreen.classList.remove('hidden');
+        [elements.loadingScreen, elements.loginScreen, elements.forgotPasswordScreen, elements.mainAppScreen].forEach(screen => {
+            if (screen) {
+                screen.classList.add('hidden');
+                screen.style.display = 'none';
+            }
+        });
+        // Mostrar solo la pantalla deseada
+        let target = null;
+        if (screenName === 'loading') target = elements.loadingScreen;
+        else if (screenName === 'login') target = elements.loginScreen;
+        else if (screenName === 'forgotPassword') target = elements.forgotPasswordScreen;
+        else if (screenName === 'mainApp') target = elements.mainAppScreen;
+        if (target) {
+            target.classList.remove('hidden');
+            target.style.display = 'block';
         }
-        
         appState.currentScreen = screenName;
+        console.log('Pantalla actual:', screenName);
     },
 
-    // Mostrar alertas (mejorado para manejar ambas pantallas)
     showAlert(type, message, screen = 'login') {
         let errorAlert, successAlert, welcomeAlert, errorMessage, successMessage, welcomeMessage;
         
@@ -105,71 +107,67 @@ const utils = {
             welcomeMessage = elements.welcomeMessage;
         }
 
-        // Ocultar todas las alertas primero
-        errorAlert.classList.add('hidden');
-        successAlert.classList.add('hidden');
+        if (errorAlert) errorAlert.classList.add('hidden');
+        if (successAlert) successAlert.classList.add('hidden');
         if (welcomeAlert) welcomeAlert.classList.add('hidden');
 
-        if (type === 'error') {
+        if (type === 'error' && message && errorAlert && errorMessage) {
             errorMessage.textContent = message;
             errorAlert.classList.remove('hidden');
-        } else if (type === 'success') {
+        } else if (type === 'success' && message && successAlert && successMessage) {
             successMessage.textContent = message;
             successAlert.classList.remove('hidden');
-        } else if (type === 'welcome' && welcomeAlert) {
+        } else if (type === 'welcome' && welcomeAlert && welcomeMessage && message) {
             welcomeMessage.textContent = message;
             welcomeAlert.classList.remove('hidden');
         }
 
-        // Auto-ocultar después de 5 segundos
         setTimeout(() => {
-            errorAlert.classList.add('hidden');
-            successAlert.classList.add('hidden');
+            if (errorAlert) errorAlert.classList.add('hidden');
+            if (successAlert) successAlert.classList.add('hidden');
             if (welcomeAlert) welcomeAlert.classList.add('hidden');
         }, 5000);
     },
 
-    // Habilitar/deshabilitar formulario (mejorado para ambos formularios)
     toggleForm(disabled, formType = 'login') {
         if (formType === 'login') {
-            elements.userIdInput.disabled = disabled;
-            elements.passwordInput.disabled = disabled;
-            elements.loginBtn.disabled = disabled;
+            if (elements.userIdInput) elements.userIdInput.disabled = disabled;
+            if (elements.passwordInput) elements.passwordInput.disabled = disabled;
+            if (elements.loginBtn) elements.loginBtn.disabled = disabled;
+            if (elements.googleLoginBtn) elements.googleLoginBtn.disabled = disabled;
+            if (elements.forgotPasswordBtn) elements.forgotPasswordBtn.disabled = disabled;
 
             if (disabled) {
-                elements.loginText.classList.add('hidden');
-                elements.loginSpinner.classList.remove('hidden');
+                if (elements.loginText) elements.loginText.classList.add('hidden');
+                if (elements.loginSpinner) elements.loginSpinner.classList.remove('hidden');
             } else {
-                elements.loginText.classList.remove('hidden');
-                elements.loginSpinner.classList.add('hidden');
+                if (elements.loginText) elements.loginText.classList.remove('hidden');
+                if (elements.loginSpinner) elements.loginSpinner.classList.add('hidden');
             }
         } else if (formType === 'recovery') {
-            elements.recoveryInput.disabled = disabled;
-            elements.recoveryBtn.disabled = disabled;
+            if (elements.recoveryInput) elements.recoveryInput.disabled = disabled;
+            if (elements.recoveryBtn) elements.recoveryBtn.disabled = disabled;
+            if (elements.backToLoginBtn) elements.backToLoginBtn.disabled = disabled;
 
             if (disabled) {
-                elements.recoveryText.classList.add('hidden');
-                elements.recoverySpinner.classList.remove('hidden');
+                if (elements.recoveryText) elements.recoveryText.classList.add('hidden');
+                if (elements.recoverySpinner) elements.recoverySpinner.classList.remove('hidden');
             } else {
-                elements.recoveryText.classList.remove('hidden');
-                elements.recoverySpinner.classList.add('hidden');
+                if (elements.recoveryText) elements.recoveryText.classList.remove('hidden');
+                if (elements.recoverySpinner) elements.recoverySpinner.classList.add('hidden');
             }
         }
     },
 
     clearForm() {
-        elements.userIdInput.value = '';
-        elements.passwordInput.value = '';
-        elements.errorAlert.classList.add('hidden');
-        elements.successAlert.classList.add('hidden');
-        if (elements.welcomeAlert) elements.welcomeAlert.classList.add('hidden');
+        if (elements.userIdInput) elements.userIdInput.value = '';
+        if (elements.passwordInput) elements.passwordInput.value = '';
+        utils.showAlert('', '');
     },
 
-    // NUEVA función para limpiar formulario de recuperación
     clearRecoveryForm() {
         if (elements.recoveryInput) elements.recoveryInput.value = '';
-        if (elements.forgotErrorAlert) elements.forgotErrorAlert.classList.add('hidden');
-        if (elements.forgotSuccessAlert) elements.forgotSuccessAlert.classList.add('hidden');
+        utils.showAlert('', '', 'forgot');
     },
 
     saveUser(user) {
@@ -200,6 +198,9 @@ const utils = {
 
     displayUser(user) {
         if (elements.welcomeUserName) elements.welcomeUserName.textContent = user.nombre;
+        // Also populate secondary welcome (hero)
+        const w2 = document.getElementById('welcome-user-name-2');
+        if (w2) w2.textContent = user.nombre;
         if (elements.userIdMain) elements.userIdMain.textContent = user.id;
         if (elements.userNameFull) elements.userNameFull.textContent = user.nombre;
         if (elements.userProfileMain) elements.userProfileMain.textContent = user.perfil;
@@ -209,6 +210,51 @@ const utils = {
             if (elements.userEmailRowMain) elements.userEmailRowMain.classList.remove('hidden');
         } else {
             if (elements.userEmailRowMain) elements.userEmailRowMain.classList.add('hidden');
+        }
+    },
+    
+    async loadModule(moduleName) {
+        const moduleUrl = `./moduls/${moduleName}.js`; 
+        
+        try {
+            if (elements.contentArea) {
+                elements.contentArea.innerHTML = `
+                    <div class="loading-content">
+                        <div class="spinner"></div>
+                        <p>Cargando módulo de ${moduleName}...</p>
+                    </div>
+                `;
+            }
+            if (elements.quotationCardsContainer) {
+                elements.quotationCardsContainer.classList.add('hidden');
+            }
+
+            const module = await import(moduleUrl);
+            
+            if (module.render) {
+                module.render(elements.contentArea); 
+                appState.currentModule = moduleName;
+            } else {
+                throw new Error(`Módulo ${moduleName} no tiene la función 'render'.`);
+            }
+            
+        } catch (error) {
+            console.error(`Error cargando el módulo ${moduleName}:`, error);
+            const userBoxHtml = document.querySelector('.user-info-main')?.outerHTML || '';
+            
+            if (elements.contentArea) {
+                elements.contentArea.innerHTML = `
+                    <div class="welcome-section" style="background-color: #fef2f2; border-color: #fecaca; color: #dc2626;">
+                        <h1>Error de Carga</h1>
+                        <p>No se pudo cargar el módulo de ${moduleName}.</p>
+                        <p>Asegúrate de que /client/moduls/${moduleName}.js exista.</p>
+                    </div>
+                    ${userBoxHtml}
+                `;
+            }
+            if (elements.quotationCardsContainer) {
+                elements.quotationCardsContainer.classList.remove('hidden');
+            }
         }
     }
 };
@@ -223,9 +269,16 @@ const api = {
                 headers: {
                     'Content-Type': 'application/json',
                 },
+                credentials: 'include' 
             };
 
-            const response = await fetch(url, { ...defaultOptions, ...options });
+            // timeout support
+            const controller = new AbortController();
+            const timeout = options.timeout || 8000; // 8s default
+            const id = setTimeout(() => controller.abort(), timeout);
+
+            const response = await fetch(url, { ...defaultOptions, ...options, signal: controller.signal });
+            clearTimeout(id);
             
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
@@ -256,19 +309,18 @@ const api = {
         });
     },
 
-    // NUEVA: verificar por token (Google o recovery)
     async verifyByToken(token) {  
         return await this.request('verify.php', {  
             body: JSON.stringify({ token })        
         });                                        
     },                                            
 
-    // NUEVA función para API de recuperación de contraseña
     async forgotPassword(userInput) {
         return await this.request('forgot-password.php', {
             body: JSON.stringify({
                 userInput: userInput.trim()
             })
+        , timeout: 10000
         });
     }
 };
@@ -300,7 +352,6 @@ const handlers = {
                 utils.displayUser(result.user);
                 utils.clearForm();
                 utils.showScreen('mainApp');
-                utils.showAlert('welcome', 'Login exitoso');
             } else {
                 utils.showAlert('error', result.message || 'Error en el login');
             }
@@ -312,18 +363,18 @@ const handlers = {
         }
     },
 
-    // Manejar Google login
     handleGoogleLogin() {
-        window.location.href = '/login.php';  
+        window.location.href = `${CONFIG.API_BASE_URL}/auth/google-login.php`;  
     },
 
-    // Manejar "Olvidé mi contraseña"
     handleForgotPassword() {
         utils.clearRecoveryForm();
         utils.showScreen('forgotPassword');
+        setTimeout(() => {
+            if (elements.recoveryInput) elements.recoveryInput.focus();
+        }, 300);
     },
 
-    // Manejar formulario de recuperación
     async handleRecovery(event) {
         event.preventDefault();
         
@@ -341,11 +392,13 @@ const handlers = {
             const result = await api.forgotPassword(userInput);
 
             if (result.success) {
-                utils.showAlert('success', result.message, 'forgot');
-                // Limpiar formulario después de éxito
-                setTimeout(() => {
-                    utils.clearRecoveryForm();
-                }, 3000);
+                // If server returns a reset_link (local dev), show it to the user
+                if (result.reset_link) {
+                    const msg = result.message + '\n\nEnlace de recuperación (entorno local): ' + result.reset_link;
+                    utils.showAlert('success', msg, 'forgot');
+                } else {
+                    utils.showAlert('success', result.message, 'forgot');
+                }
             } else {
                 utils.showAlert('error', result.message || 'Error al procesar solicitud', 'forgot');
             }
@@ -357,10 +410,12 @@ const handlers = {
         }
     },
 
-    // Volver al login desde recuperación
     handleBackToLogin() {
         utils.clearRecoveryForm();
         utils.showScreen('login');
+        setTimeout(() => {
+            if (elements.userIdInput) elements.userIdInput.focus();
+        }, 300);
     },
 
     async handleLogout() {
@@ -368,10 +423,25 @@ const handlers = {
             utils.removeUser();
             appState.user = null;
             appState.isLoggedIn = false;
-            
+            // Limpiar caches y storage para asegurar logout completo
+            try { caches.keys().then(keys => keys.forEach(k => caches.delete(k))); } catch(e) {}
+            try { sessionStorage.clear(); } catch(e) {}
+
+            if (elements.quotationCardsContainer) {
+                elements.quotationCardsContainer.classList.remove('hidden');
+            }
+
             utils.clearForm();
             utils.showScreen('login');
             utils.showAlert('success', 'Sesión cerrada correctamente');
+
+            setTimeout(() => {
+                if (elements.userIdInput) elements.userIdInput.focus();
+            }, 300);
+
+            // Forzar recarga para limpiar cualquier estado en memoria
+            setTimeout(() => { window.location.reload(); }, 600);
+
         } catch (error) {
             console.error('Error en logout:', error);
         }
@@ -379,11 +449,9 @@ const handlers = {
 
     async checkAuth() {
         try {
-            // ===== Paso 1: si volvemos con token (fragment #t= o ?t=), validarlo primero =====
             const url = new URL(window.location.href);
             let token = null;
 
-            // Intentar leer token desde fragment (index.html#t=TOKEN) - preferible por privacidad
             if (window.location.hash) {
                 const m = window.location.hash.match(/#t=([^&]+)/);
                 if (m && m[1]) {
@@ -391,7 +459,6 @@ const handlers = {
                 }
             }
 
-            // Si no está en fragment, soportar el método legacy ?t=TOKEN
             if (!token) {
                 token = url.searchParams.get('t');
             }
@@ -404,23 +471,17 @@ const handlers = {
                     utils.saveUser(tRes.user);
                     utils.displayUser(tRes.user);
 
-                    // Limpiar token de la URL para no dejarlo en el historial
-                    if (window.location.hash && window.location.hash.includes('t=')) {
-                        window.history.replaceState({}, '', url.pathname + url.search);
-                    } else {
-                        url.searchParams.delete('t');
-                        window.history.replaceState({}, '', url.pathname + (url.search ? '?' + url.searchParams.toString() : ''));
-                    }
+                    const newUrl = url.origin + url.pathname;
+                    window.history.replaceState({}, '', newUrl);
 
                     utils.showScreen('mainApp');
                     return;
                 }
             }
 
-            // ===== Paso 2: flujo clásico con usuario guardado =====
             const savedUser = utils.getUser();
             if (savedUser) {
-                const result = await api.verify(savedUser.id);
+                const result = await api.verify(savedUser.id); 
                 if (result.success) {
                     appState.user = result.user;
                     appState.isLoggedIn = true;
@@ -446,19 +507,55 @@ const handlers = {
             elements.mainNav.classList.toggle('active');
         }
     },
-
+    
     handleCotizarVida() {
-        alert('Navegando a Cotizar Vida');
+        // activar item en sidebar
+        document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
+        const el = document.getElementById('cotizar-vida'); if (el) el.classList.add('active');
+        utils.loadModule('vida');
+        if (elements.mainNav) elements.mainNav.classList.remove('active'); 
     },
 
     handleCotizarSepelio() {
-        alert('Navegando a Cotizar Sepelio');
+        document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
+        const el = document.getElementById('cotizar-sepelio'); if (el) el.classList.add('active');
+        utils.loadModule('sepelio');
+        if (elements.mainNav) elements.mainNav.classList.remove('active'); 
+    }
+
+    ,
+    handleMiPerfil() {
+        document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
+        const el = document.getElementById('mi-perfil'); if (el) el.classList.add('active');
+
+        // Render simple profile in content-area
+        const user = appState.user || utils.getUser();
+        const html = `
+            <div class="user-box">
+                <h3>Mi Perfil</h3>
+                <div class="user-info-main">
+                    <div class="info-row"><div class="info-label">ID:</div><div class="info-value">${user?.id ?? '-'}</div></div>
+                    <div class="info-row"><div class="info-label">Nombre:</div><div class="info-value">${user?.nombre ?? '-'}</div></div>
+                    <div class="info-row"><div class="info-label">Perfil:</div><div class="info-value">${user?.perfil ?? '-'}</div></div>
+                    <div class="info-row"><div class="info-label">Email:</div><div class="info-value">${user?.mail ?? '-'}</div></div>
+                </div>
+            </div>
+        `;
+        if (elements.contentArea) elements.contentArea.innerHTML = html;
     }
 };
 
 // Inicialización de la aplicación
 function initApp() {
-    // Agregar event listeners (verificando que existan)
+    console.log('Iniciando TPApp...');
+    
+    // Verificar que los elementos críticos existen
+    if (!elements.loadingScreen || !elements.loginScreen || !elements.mainAppScreen) {
+        console.error('Error: Faltan pantallas principales en el DOM');
+        return;
+    }
+    
+    // Agregar event listeners
     if (elements.loginForm) {
         elements.loginForm.addEventListener('submit', handlers.handleLogin);
     }
@@ -486,12 +583,16 @@ function initApp() {
     if (elements.cotizarSepelio) {
         elements.cotizarSepelio.addEventListener('click', handlers.handleCotizarSepelio);
     }
+    // Sidebar profile
+    const miPerfilEl = document.getElementById('mi-perfil');
+    if (miPerfilEl) miPerfilEl.addEventListener('click', handlers.handleMiPerfil);
 
-    // Manejar tecla Enter en campos de input
+    // Manejar tecla Enter
     if (elements.userIdInput) {
         elements.userIdInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
-                elements.passwordInput.focus();
+                e.preventDefault();
+                if (elements.passwordInput) elements.passwordInput.focus();
             }
         });
     }
@@ -506,19 +607,17 @@ function initApp() {
     // Verificar autenticación inicial
     setTimeout(() => {
         handlers.checkAuth();
-    }, 1000); // Simular tiempo de carga
+    }, 1000); 
 
     console.log('TPApp inicializada correctamente');
 }
 
-// Inicializar cuando el DOM esté listo
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);
 } else {
     initApp();
 }
 
-// Manejar errores globales
 window.addEventListener('error', (event) => {
     console.error('Error global:', event.error);
 });
@@ -528,7 +627,6 @@ window.addEventListener('unhandledrejection', (event) => {
     event.preventDefault();
 });
 
-// Exportar para debugging (solo en desarrollo)
 if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
     window.TPApp = {
         state: appState,

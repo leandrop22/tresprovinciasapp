@@ -4,7 +4,8 @@ ini_set("log_errors", 1); // Habilitar el registro de errores
 ini_set("error_log", "/tmp/php-error.log"); // Ruta al archivo de log de errores
 error_reporting(E_ALL); // Reportar todos los errores
 
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
+
 
 class Database {
     private $connection;

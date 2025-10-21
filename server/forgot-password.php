@@ -4,47 +4,41 @@ ini_set("log_errors", 1); // Habilitar el registro de errores
 ini_set("error_log", "/tmp/php-error.log"); // Ruta al archivo de log de errores
 error_reporting(E_ALL); // Reportar todos los errores
 
-require_once 'config.php';
-require_once 'database.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/database.php';
+
 
 // Configurar respuesta JSON
 header('Content-Type: application/json');
 
 try {
-    // Log de inicio de la petición
     error_log("forgot-password.php: Petición recibida.");
 
-    // Verificar que sea una petición POST
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         error_log("forgot-password.php: Método no permitido: " . $_SERVER['REQUEST_METHOD']);
         throw new Exception('Método no permitido');
     }
     
-    // Obtener datos del cuerpo de la petición
     $input = json_decode(file_get_contents('php://input'), true);
     
     if (!$input) {
-        error_log("forgot-password.php: Datos inválidos o JSON vacío. Contenido recibido: " . file_get_contents('php://input'));
+        error_log("forgot-password.php: Datos inválidos o JSON vacío.");
         throw new Exception('Datos inválidos');
     }
     
     $userInput = isset($input['userInput']) ? trim($input['userInput']) : '';
     
-    // Log de los datos recibidos
     error_log("forgot-password.php: Datos recibidos - userInput: " . $userInput);
 
-    // Validar que se proporcione el dato de entrada
     if (empty($userInput)) {
         error_log("forgot-password.php: ID de usuario o email requerido.");
         throw new Exception('ID de usuario o email requerido');
     }
     
-    // Conectar a la base de datos
     $db = new Database();
     $connection = $db->getConnection();
     error_log("forgot-password.php: Conexión a la base de datos establecida.");
 
-    // Preparar consulta SQL - buscar por ID o email
     $sql = "SELECT Id, nombre, mail FROM Vendedores WHERE (Id = ? OR mail = ?) AND estado = 1";
     $stmt = $connection->prepare($sql);
     
@@ -56,9 +50,8 @@ try {
     $stmt->bind_param("ss", $userInput, $userInput);
     $stmt->execute();
     
-    // Usar bind_result y fetch en lugar de get_result()
     $stmt->bind_result($id, $nombre, $mail);
-    $stmt->store_result(); // Almacenar el resultado para poder usar num_rows
+    $stmt->store_result();
 
     if ($stmt->num_rows === 1) {
         $stmt->fetch();
@@ -66,14 +59,20 @@ try {
         // Verificar que el usuario tenga email registrado
         if (!$mail) {
             error_log("forgot-password.php: Usuario sin email: " . $userInput);
-            throw new Exception('No hay email registrado para este usuario');
+            // Mensaje genérico para no revelar datos
+            $response = [
+                'success' => true,
+                'message' => 'Si el usuario existe, se enviarán las instrucciones a su email'
+            ];
+            echo json_encode($response);
+            exit;
         }
         
-        // Generar token de recuperación
+        // Generar token y hashearlo antes de guardar
         $token = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $token); // CORRECCIÓN: Hashear antes de guardar
         $expiry = date('Y-m-d H:i:s', time() + 3600); // 1 hora de expiración
         
-        // Actualizar usuario con token y fecha de expiración
         $updateSql = "UPDATE Vendedores SET reset_token = ?, token_expires = ? WHERE Id = ?";
         $updateStmt = $connection->prepare($updateSql);
         
@@ -82,14 +81,13 @@ try {
             throw new Exception('Error en la preparación de la consulta de actualización');
         }
         
-        $updateStmt->bind_param("sss", $token, $expiry, $id);
+        $updateStmt->bind_param("sss", $tokenHash, $expiry, $id); // Usar $tokenHash
         $updateStmt->execute();
         
         if ($updateStmt->affected_rows > 0) {
-            // Crear enlace de recuperación
-            $resetLink = "https://tpapp.tresprovinciassa.com.ar/reset-password.php?token=" . $token;
+            // El enlace usa el token en texto plano (sin hashear)
+            $resetLink = APP_URL_BASE . "/reset-password.php?token=" . $token; 
             
-            // Enviar email de recuperación
             $emailSent = sendPasswordResetEmail($mail, $nombre, $resetLink);
             
             if ($emailSent) {
@@ -109,12 +107,12 @@ try {
         $updateStmt->close();
         
     } else {
-        // Por seguridad, no revelar si el usuario existe o no
+        // Mensaje genérico para usuarios no encontrados
         $response = [
             'success' => true,
             'message' => 'Si el usuario existe, se enviarán las instrucciones a su email'
         ];
-        error_log("forgot-password.php: Usuario no encontrado: " . $userInput);
+        error_log("forgot-password.php: Usuario no encontrado o inactivo, enviando mensaje genérico.");
     }
     
     $stmt->close();
@@ -125,15 +123,13 @@ try {
         'message' => $e->getMessage()
     ];
     
-    // Log del error para debugging
     error_log("forgot-password.php: Excepción capturada: " . $e->getMessage());
 }
 
-// Enviar respuesta
 echo json_encode($response);
 error_log("forgot-password.php: Respuesta enviada.");
 
-// Función para enviar email de recuperación
+// Función para enviar email de recuperación COMPLETA
 function sendPasswordResetEmail($email, $nombre, $resetLink) {
     try {
         $subject = "Recuperación de contraseña - TPApp";

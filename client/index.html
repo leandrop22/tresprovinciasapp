@@ -1,202 +1,162 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TPApp - Login de Vendedores</title>
-    <link rel="stylesheet" href="styles.css">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tres Provincias Vendedores</title>
+  <link rel="stylesheet" href="styles.css?v=20251020-2" />
+  <link
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    rel="stylesheet"
+  />
 </head>
 <body>
-    <div class="container">
-        <!-- Pantalla de carga -->
-        <div id="loading-screen" class="screen">
-            <div class="card">
-                <div class="card-content loading-content">
-                    <div class="spinner"></div>
-                    <p>Verificando autenticación...</p>
-                </div>
-            </div>
-        </div>
-
-
-        <section id="loginSection" style="display: none;"> 
-        <!-- Pantalla de login -->
-        <div id="login-screen" class="screen hidden">
-            <div class="card">
-                <div class="card-header">
-                    <div class="icon-circle">
-                        <i class="fas fa-user"></i>
-                    </div>
-                    <h1>TPApp Login</h1>
-                    <p class="subtitle">Ingrese sus credenciales para acceder</p>
-                </div>
-                <div class="card-content">
-                    <!-- Alertas originales -->
-                    <div id="error-alert" class="alert alert-error hidden">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <span id="error-message"></span>
-                    </div>
-                    
-                    <div id="success-alert" class="alert alert-success hidden">
-                        <i class="fas fa-check-circle"></i>
-                        <span id="success-message"></span>
-                    </div>
-
-                    <div id="welcome-alert" class="alert alert-success hidden">
-                        <i class="fas fa-check-circle"></i>
-                        <span id="welcome-message"></span>
-                    </div>
-
-                    <!-- NUEVO: Botón de Google (usando clases existentes) -->
-                    <button type="button" id="google-login-btn" class="btn btn-google" style="background: white; color: #1f2937; border: 1px solid #d1d5db; margin-bottom: 0.75rem;">
-                        <span style="display: inline-block; width: 18px; height: 18px; background-image: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\'%3E%3Cpath fill=\'%234285F4\' d=\'M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z\'/%3E%3Cpath fill=\'%2334A853\' d=\'M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z\'/%3E%3Cpath fill=\'%23FBBC05\' d=\'M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z\'/%3E%3Cpath fill=\'%23EA4335\' d=\'M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z\'/%3E%3C/svg%3E'); background-size: contain; background-repeat: no-repeat; margin-right: 8px; vertical-align: middle;"></span>
-                        <span>Continuar con Google</span>
-                    </button>
-
-                    <!-- NUEVO: Divisor (usando estilos inline para no tocar tu CSS) -->
-                    <div style="display: flex; align-items: center; margin: 1.5rem 0; color: #6b7280; font-size: 0.875rem;">
-                        <div style="flex: 1; height: 1px; background: #e5e7eb;"></div>
-                        <span style="padding: 0 1rem;">o ingresa con tu cuenta</span>
-                        <div style="flex: 1; height: 1px; background: #e5e7eb;"></div>
-                    </div>
-
-                    <!-- Formulario original (sin cambios) -->
-                    <form id="login-form">
-                        <div class="form-group">
-                            <label for="userId">ID de Usuario</label>
-                            <div class="input-wrapper">
-                                <i class="fas fa-user input-icon"></i>
-                                <input type="text" id="userId" placeholder="Ingrese su ID de usuario" required>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="password">Contraseña</label>
-                            <div class="input-wrapper">
-                                <i class="fas fa-lock input-icon"></i>
-                                <input type="password" id="password" placeholder="Ingrese su contraseña" required>
-                            </div>
-                        </div>
-
-                        <button type="submit" id="login-btn" class="btn btn-primary">
-                            <span id="login-text">Iniciar Sesión</span>
-                            <div id="login-spinner" class="btn-spinner hidden">
-                                <div class="spinner-small"></div>
-                                <span>Iniciando sesión...</span>
-                            </div>
-                        </button>
-
-                        <!-- NUEVO: Enlace de recuperación (usando estilos inline) -->
-                        <button type="button" id="forgot-password-btn" style="background: none; color: #3b82f6; border: none; padding: 0.5rem; font-size: 0.875rem; font-weight: 500; text-decoration: underline; width: 100%; cursor: pointer;">
-                            ¿Olvidaste tu contraseña?
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-        </section>
-        <!-- NUEVA: Pantalla de recuperación de contraseña -->
-        <div id="forgot-password-screen" class="screen hidden">
-            <div class="card">
-                <div class="card-header">
-                    <div class="icon-circle">
-                        <i class="fas fa-key"></i>
-                    </div>
-                    <h1>Recuperar Contraseña</h1>
-                    <p class="subtitle">Ingresa tu ID de usuario o email</p>
-                </div>
-                <div class="card-content">
-                    <!-- Alertas para forgot password -->
-                    <div id="forgot-error-alert" class="alert alert-error hidden">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <span id="forgot-error-message"></span>
-                    </div>
-                    
-                    <div id="forgot-success-alert" class="alert alert-success hidden">
-                        <i class="fas fa-check-circle"></i>
-                        <span id="forgot-success-message"></span>
-                    </div>
-
-                    <!-- Formulario de recuperación -->
-                    <form id="forgot-password-form">
-                        <div class="form-group">
-                            <label for="recovery-input">ID de Usuario o Email</label>
-                            <div class="input-wrapper">
-                                <i class="fas fa-envelope input-icon"></i>
-                                <input type="text" id="recovery-input" placeholder="Ingrese su ID o email" required>
-                            </div>
-                        </div>
-
-                        <button type="submit" id="recovery-btn" class="btn btn-primary">
-                            <span id="recovery-text">Enviar Instrucciones</span>
-                            <div id="recovery-spinner" class="btn-spinner hidden">
-                                <div class="spinner-small"></div>
-                                <span>Enviando...</span>
-                            </div>
-                        </button>
-
-                        <button type="button" id="back-to-login-btn" style="background: none; color: #3b82f6; border: none; padding: 0.5rem; font-size: 0.875rem; font-weight: 500; text-decoration: underline; width: 100%; cursor: pointer;">
-                            Volver al login
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <section id="mainApp" style="display: none;"> 
-
-        <!-- Pantalla principal de la aplicación (original) -->
-        <div id="main-app-screen" class="screen hidden">
-            <header class="app-header">
-                <div class="app-title">TPApp</div>
-                <button class="menu-toggle" id="menu-toggle"><i class="fas fa-bars"></i></button>
-                <nav class="main-nav" id="main-nav">
-                    <ul>
-                        <li class="dropdown">
-                            <a href="#" class="dropbtn">Cotizar <i class="fas fa-caret-down"></i></a>
-                            <div class="dropdown-content">
-                                <a href="#" id="cotizar-vida">Vida</a>
-                                <a href="#" id="cotizar-sepelio">Sepelio</a>
-                            </div>
-                        </li>
-                        <li><a href="#" id="logout-btn-main">Cerrar Sesión</a></li>
-                    </ul>
-                </nav>
-            </header>
-            <main class="app-content">
-                <div class="welcome-section">
-                    <h1>¡Bienvenido, <span id="welcome-user-name"></span>!</h1>
-                    <p>Aquí puedes gestionar tus cotizaciones y más.</p>
-                </div>
-                <!-- Contenido específico de las secciones (Vida, Sepelio) se cargaría aquí -->
-                <div id="content-area">
-                    <!-- Información del usuario logueado -->
-                    <div class="user-info-main">
-                        <h2>Tus Datos:</h2>
-                        <div class="info-row">
-                            <span class="info-label">ID:</span>
-                            <span id="user-id-main" class="info-value"></span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Nombre:</span>
-                            <span id="user-name-full" class="info-value"></span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Perfil:</span>
-                            <span id="user-profile-main" class="info-value"></span>
-                        </div>
-                        <div id="user-email-row-main" class="info-row hidden">
-                            <span class="info-label">Email:</span>
-                            <span id="user-email-main" class="info-value"></span>
-                        </div>
-                    </div>
-                </div>
-            </main>
-        </div>
-        </section>
+  <!-- Pantalla de carga -->
+  <!-- Main Content Area -->
+  <div class="main-content">
+    <div id="loading-screen" class="screen" style="display: block;"> 
+      <div class="card-content loading-content">
+        <div class="spinner" ></div>
+        <p>Verificando autenticación...</p>
+      </div>
     </div>
 
-    <script src="app.js"></script>
+    <!-- Pantalla de Login -->
+    <div id="login-screen" class="screen hidden">
+      <div class="card">        
+        <div class="card-header">
+          <div class="icon-circle">
+            <img src="assets/logo.png" alt="Tres Provincias Logo" class="app-logo" onerror="this.style.display='none'">
+          </div>
+        <h1>Vendedores</h1>
+        <p class="subtitle">Inicie sesión para continuar</p>
+      </div>
+      <div class="card-content">
+        <!-- Alerta de error -->
+        <div id="error-alert" class="alert alert-error hidden">
+          <span id="error-message"></span>
+        </div>
+        <!-- Alerta de éxito -->
+        <div id="success-alert" class="alert alert-success hidden">
+          <span id="success-message"></span>
+        </div>
+        <!-- Botón de Google Login -->
+        <button type="button" id="google-login-btn" class="btn btn-primary btn-google">
+          <span class="google-icon"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAACXBIWXMAAAsTAAALEwEAmpwYAAAG6klEQVR4nO2ae3BU9RXHP6GJTQJucq9RgaIwoEAID01FbAfz2A1C6ygij5Cx9qUdpFYIxMQpwgh1CKBRqdapFtoxNsQHBgIpoYRklyQU7VBbHtYOBWUgFYYReeW1SXb3dH7JTQnmsbk32SVM8505/+3v/s7n/s49v7Pn94N+9atf/erX/6kkhiGiM0t01ohGqegcFo0vRKNOdBpF55xoHBWdP4vGetFIlRsZzLUkiUITjQWiUyk6PtERk+YTjQ9F5ymxodNXJddzg+jkiEa9BciOTaO6eeVjGEJfkUCo6PxSNC72Gmh78Eui8YxA2NWFjWKEEbqBAW0Pvl9iGH11YHVmNb/5YMFeGeb3Bxv2x6LjCTrsZfNINJOCAxvNzy1m394yX1UUK4MDq3PfVV5Z35ZB5ALzgejAwt7AGNE5b9XZBo36E1EcPmjDtddG0T4bO/4ZRWVVFJ80arj9jffqeN8eyBtAGjA2sLDwDdH5u1lIBaIAs8J5LhweMZxtZzr8cGUEqw/YcHk6iCCvjud3kbxm/D7wWVp0FpsNvUM2yr8bysI2YHOAZGAKcAdwJ/AdwA7Mbf3djFCeOmhjT+uzPDpNv47kZSOMRwYctmoGw8wUFW6NmjURrDUA5hqANwIhXUwzALgZuBtIVWN/E8krdRrn10WwzoAdTjBUmM2mv87hWIPuv2Ss0Tg7M5R0A1aBhluYcqAxNi0aHjVewDCCIfkI266XqM1fiRSlU312MKc7g63XuDj/OjKA2dArte8twCxgKMGSVJLuq0QO5SLvrETyV+A5GM+/O9iHfS9E8AIwExjUiy6oUA+evJX8RfYiyr7cgWxfh6jVds3jP26dmlbgAzacwMOAjWtV8iE3y148rcDKGvcg+95ogd66hOozQ6ny6DQmhfJkUEMvEJIK0trCtrXPNyObn0fyl+P9IIGdRna9tlVfxkudASurKUV2r0cWz2veIyNMT5ApzwTMMuR7pv2pLqGiK2Bl7j3U3xLDvaYf3gIsAbRi0/7UlXHcH3DVFj4Bi023QAJnNH5m2h+3k/P+gD/dRLnlrSOQwEsbLpr2x1NBoz/gg2/xriXYQANneJoCAvxpHnl9EvhpT6Npf+rKuOgP+ItCtvdJ4CV15kP6wi5O+QM+t5OP+iTwogunTPtzsoB/+AP2VFAnxXyzzwEvOPGxaX/2b6TAH3BzuVlOgiXg+RXbTdvjR/d3C/jRj7eY9mdrNs/7g92Zx5HJ2RRaAu6k3dOl/eRwRbeAZxasMu3N3GTs3kq8HYE2ldO4+recHL8cmbiapkSXpeJjkimL/ZGDDE+D/wzt9THqQdVKMq3hp7dx5OuwX+3i7Oy1nFOw8S8j9l1Iiou3CLQyZVO3Vnfh6aNW20Hh29aSe0WhUcDxe1bhnrACuef3SIqzGbbZHC5mEChlyvfJFF+3gB98fyNYTKQTRjGzwUWtVOL74G2OTVyBb+KvkISCy6Bt7IK9lIm9DpslsTwtF7oFm9Hk5qZJD/VkujHFr1L05Cuc+loId2Yn7nP1YpM8S+LIlJPd3o4e2bcDuK0nU4bZxvDE+OW4p2y8MoQ7NSfneyO8x60ZN5cs7+luwy5tqGfI5MeVzz2dOz5uGXl+Qa+E9jmc/NFK9p5ezpDErbw34Tlk5PKkEyFLai91C3j2nzYZzf0eK3xAOKkJhRw3Bd0CXq8yeIqLqYkuQjub4Nt/I2xaGQkpLnIdLhrU2MRCROWL25eNvDQg/cyZLmF/8eVxwgamWk5WHWj0TfeSnlxCjWnoy/DVKU52O5z8weHkRYeLHPUyHC5KHa6On5tcjNyRjcQui3aHLjrU8be8tKGWsalLgVh6USHAjJE/JdvhxGsZ2oLZS5D4HCTu2VDvwMXvf9auyEjKUf3w6X6OcizpenWqMH4FGxxl+IIJ7ShD7noNUTuFnr7682ZQtS/fn7/BOKQLWD98sCr7x2XxusOJJ5jQaoe4+80W6KGZaVUhD+RtMA7ZvkWAdZuaaPRCcuy7qQ0qtKu5wnMPT/3fwfgogqQRCjpmCosSCjgSLNiErRwbbG8+sJvf0wLDilQozRkQzg/uXEu+vSRwq23fTZ2aQ81lfLMBD+OuznKnqfAaNIKf3fUqRfYy3L2WrEqon/w6xbYxLDBCeHpfOLALUZWgcS6cFjmMx+Ke5c2pm/mXqrgsJCef+kwmrCI38lYea3NdYlwgtp6e6Drj7sa81g6FLZYnVHKLX0/h1Hc5lLiNk8k7+cpRSoOjjCZVyCQVcWrqOxxQKzl2Cettce3uhcRbvEkQNIUZ2dNhqY3TYtOM2zrqJV5TCjcSjPqfrNou6lTvISMKUo3PQN2bTDJW8ta+vpr96le/uKr6L1Bd2O9mkIbvAAAAAElFTkSuQmCC" alt="google-logo"></span>
+          Continuar con Google
+        </button>
+        <div class="divider">
+          <div></div>
+          <span>o ingrese con su cuenta</span>
+          <div></div>
+        </div>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="userId">ID de Usuario</label>
+            <div class="input-wrapper">
+              <input type="text" id="userId" placeholder="Ingrese su ID" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="password">Contraseña</label>
+            <div class="input-wrapper">
+              <input type="password" id="password" placeholder="Ingrese su contraseña" required />
+            </div>
+          </div>
+          <button type="submit" id="login-btn" class="btn btn-primary">Iniciar Sesión</button>
+        </form>
+        <button id="forgot-password-btn" class="link-btn">¿Olvidaste tu contraseña?</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de recuperación de contraseña -->
+  <div id="forgot-password-screen" class="screen hidden">
+    <div class="card">
+      <div class="card-header">
+        <div class="icon-circle">
+          <i class="fas fa-building"></i>
+        </div>
+        <h1>Recuperar Contraseña</h1>
+        <p class="subtitle">Ingresa tu ID o email registrado</p>
+      </div>
+      <div class="card-content">
+        <div id="forgot-error-alert" class="alert alert-error hidden">
+          <span id="forgot-error-message"></span>
+        </div>
+        <div id="forgot-success-alert" class="alert alert-success hidden">
+          <span id="forgot-success-message"></span>
+        </div>
+        <form id="forgot-password-form">
+          <div class="form-group">
+            <label for="recovery-input">ID o Email</label>
+            <div class="input-wrapper">
+              <input type="text" id="recovery-input" placeholder="Ingrese su ID o email" required />
+            </div>
+          </div>
+          <button type="submit" id="recovery-btn" class="btn btn-primary">Recuperar</button>
+        </form>
+        <button id="back-to-login-btn" class="link-btn">Volver al login</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla principal de la aplicación (dashboard admin) -->
+  <div id="main-app-screen" class="screen hidden">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <img src="assets/logo.png" alt="Logo" class="sidebar-logo" id="sidebar-logo" onerror="this.style.display='none'" title="Ir al inicio">
+        </div>
+        <nav class="sidebar-nav">
+          <ul>
+            <li id="cotizar-vida" class="active">Seguro de Vida</li>
+            <li id="cotizar-sepelio">Seguro de Sepelio</li>
+            <li id="mi-perfil">Mi Perfil</li>
+        </ul>
+        </nav>
+      </aside>
+      <div class="main-area">
+        <header class="main-topbar">
+          <div class="topbar-title"><h2>PORTAL VENDEDORES</h2></div>
+          <div class="topbar-user">  <button id="logout-btn-main" class="link-btn">Cerrar sesión</button></div>
+        </header>
+        <section id="content-area" class="main-content">
+          <div class="hero" id="hero-area">
+            <div class="hero-inner">
+              <img src="assets/logocompleto.png" alt="Tres Provincias" class="hero-logo" onerror="this.style.display='none'">
+              <h1>Bienvenido, <span id="welcome-user-name-2"></span></h1>
+              <p>Selecciona una opción del menú para comenzar.</p>
+            </div>
+          </div>
+          <div class="user-box">
+            <h3>Tus datos:</h3>
+            <div class="user-info-main">
+              <div class="info-row"><div class="info-label">ID:</div><div class="info-value" id="user-id-main">-</div></div>
+              <div class="info-row"><div class="info-label">Nombre:</div><div class="info-value" id="user-name-full">-</div></div>
+              <div class="info-row"><div class="info-label">Perfil:</div><div class="info-value" id="user-profile-main">-</div></div>
+              <div class="info-row" id="user-email-row-main"><div class="info-label">Email:</div><div class="info-value" id="user-email-main">-</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+      <!-- Script principal -->
+  </div><!-- End Main Content Area -->
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <p class="copyright">© 2025 Tres Provincias Seguros de Personas S.A.</p>
+      <a href="https://www.tresprovincias.com.ar" target="_blank" class="website-link" title="Ir al sitio web oficial">
+        <img src="assets/logo.png" alt="Tres Provincias" class="footer-logo">
+      </a>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
 </body>
+
 </html>

@@ -4,41 +4,37 @@ ini_set("log_errors", 1); // Habilitar el registro de errores
 ini_set("error_log", "/tmp/php-error.log"); // Ruta al archivo de log de errores
 error_reporting(E_ALL); // Reportar todos los errores
 
-require_once 'config.php';
-require_once 'database.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/database.php';
+
 
 // Configurar respuesta JSON
 header('Content-Type: application/json');
 
 try {
-    // Log de inicio de la petición
     error_log("verify.php: Petición recibida.");
 
-    // Verificar que sea una petición POST
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         error_log("verify.php: Método no permitido: " . $_SERVER['REQUEST_METHOD']);
         throw new Exception('Método no permitido');
     }
     
-    // Obtener datos del cuerpo de la petición
-    $raw = file_get_contents('php://input');                         // modo agente
+    $raw = file_get_contents('php://input');                         
     $input = json_decode($raw, true);
 
-    // Permitir body vacío si la verificación se realiza mediante cookie session_token
     if (!$input) {
         if (!isset($_COOKIE['session_token'])) {
             error_log("verify.php: Datos inválidos o JSON vacío. Contenido recibido: " . $raw);
             throw new Exception('Datos inválidos');
         } else {
-            // flujo por cookie: inicializamos input vacío para evitar errores posteriores
             $input = [];
         }
     }
     
     $userId = isset($input['userId']) ? trim($input['userId']) : '';
-    $token  = isset($input['token'])  ? trim($input['token'])  : ''; // modo agente
+    $token  = isset($input['token'])  ? trim($input['token'])  : ''; 
 
-    // Si no viene token en el body, intentar leer cookie session_token (flujo con cookie HttpOnly)
+    // Si no viene token en el body, intentar leer cookie session_token
     if (empty($token) && isset($_COOKIE['session_token'])) {
         $token = trim($_COOKIE['session_token']);
         error_log('verify.php: Token obtenido desde cookie session_token');
@@ -47,22 +43,16 @@ try {
         $token_from_cookie = false;
     }
     
-    // Log de los datos recibidos
-    error_log("verify.php: Datos recibidos - userId: " . $userId . " | token: " . ($token ? 'sí' : 'no')); // modo agente
+    error_log("verify.php: Datos recibidos - userId: " . $userId . " | token: " . ($token ? 'sí' : 'no')); 
     
-    // Conectar a la base de datos
     $db = new Database();
     $connection = $db->getConnection();
     error_log("verify.php: Conexión a la base de datos establecida.");
 
     /**
-     * CAMINO 1: Verificar por token (Google / recuperación)
-     * -------------------------------------------
-     * Si viene 'token', lo validamos contra Vendedores.reset_token
-     * y token_expires > NOW(), y devolvemos el usuario.
-     * Opcionalmente invalidamos el token para que sea de un solo uso.
+     * CAMINO 1: Verificar por token (Google / sesión cookie)
      */
-    if (!empty($token)) { // modo agente
+    if (!empty($token)) { 
         // El token enviado por el cliente es el valor en texto; en DB guardamos su hash (sha256)
         $tokenHash = hash('sha256', $token);
 
@@ -88,8 +78,11 @@ try {
                 throw new Exception('Usuario inactivo');
             }
 
-            // Si el token vino por body (legacy) lo invalidamos para que sea single-use.
-            // Si vino desde cookie (session), lo mantenemos y extendemos su expiración.
+            // Lógica de la cookie (Secure flag)
+            $isSecure = !IS_LOCAL; // Usar la constante IS_LOCAL
+            $cookieDomain = IS_LOCAL ? '' : '.tresprovinciassa.com.ar'; 
+
+            // Si el token vino por body (Google/recuperación) lo invalidamos y generamos uno de sesión.
             if (empty($token_from_cookie)) {
                 $sqlClear = "UPDATE Vendedores SET reset_token = NULL, token_expires = NULL WHERE Id = ?";
                 $stmtClr = $connection->prepare($sqlClear);
@@ -100,8 +93,34 @@ try {
                 } else {
                     error_log("verify.php: No se pudo preparar invalidación de token: " . $connection->error);
                 }
+                
+                // Generar NUEVO token de sesión para la cookie
+                $sessionToken = bin2hex(random_bytes(32));
+                $sessionTokenHash = hash('sha256', $sessionToken);
+                $newExp = (new DateTime('+1 hour'))->format('Y-m-d H:i:s');
+                
+                // Guardar nuevo token de sesión en reset_token y token_expires
+                $sqlSetSession = "UPDATE Vendedores SET reset_token = ?, token_expires = ? WHERE Id = ?";
+                $stmtSetSession = $connection->prepare($sqlSetSession);
+                if ($stmtSetSession) {
+                    $stmtSetSession->bind_param("ssi", $sessionTokenHash, $newExp, $id);
+                    $stmtSetSession->execute();
+                    $stmtSetSession->close();
+                    
+                    // Enviar nueva cookie de sesión HttpOnly
+                    @setcookie('session_token', $sessionToken, [
+                        'expires' => time() + 3600, 
+                        'path' => '/', 
+                        'domain' => $cookieDomain,
+                        'secure' => $isSecure, 
+                        'httponly' => true, 
+                        'samesite' => 'Lax'
+                    ]);
+                } else {
+                    error_log("verify.php: No se pudo preparar actualización de token de sesión: " . $connection->error);
+                }
             } else {
-                // Extender expiración 1 hora más
+                // Si vino desde cookie (session), lo extendemos 1 hora más
                 $newExp = (new DateTime('+1 hour'))->format('Y-m-d H:i:s');
                 $sqlExtend = "UPDATE Vendedores SET token_expires = ? WHERE Id = ?";
                 $stmtExt = $connection->prepare($sqlExtend);
@@ -112,14 +131,17 @@ try {
                 } else {
                     error_log("verify.php: No se pudo preparar extensión de expiración: " . $connection->error);
                 }
-                // También refrescar cookie de sesión (Max-Age 3600)
+                
+                // Refrescar cookie de sesión (Max-Age 3600)
                 if (isset($_COOKIE['session_token'])) {
-                    $appScheme = parse_url(APP_URL, PHP_URL_SCHEME) ?: '';
-                    $isSecure = ($appScheme === 'https') || (isset($_SERVER['HTTP_HOST']) && !in_array($_SERVER['HTTP_HOST'], ['localhost', '127.0.0.1']));
-                    @setcookie('session_token', $_COOKIE['session_token'], time() + 3600, '/', '', $isSecure, true);
-                    $cookieHeader = 'session_token=' . rawurlencode($_COOKIE['session_token']) . '; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax';
-                    if ($isSecure) { $cookieHeader .= '; Secure'; }
-                    header('Set-Cookie: ' . $cookieHeader);
+                    @setcookie('session_token', $_COOKIE['session_token'], [
+                        'expires' => time() + 3600, 
+                        'path' => '/', 
+                        'domain' => $cookieDomain,
+                        'secure' => $isSecure, 
+                        'httponly' => true, 
+                        'samesite' => 'Lax'
+                    ]);
                 }
             }
 
@@ -145,16 +167,13 @@ try {
     }
 
     /**
-     * CAMINO 2: Verificar por userId (flujo clásico)
-    
+     * CAMINO 2: Verificar por userId (flujo clásico - si se usa localStorage)
      */
-    // Validar que se proporcione el ID de usuario
     if (empty($userId)) {
         error_log("verify.php: ID de usuario requerido.");
         throw new Exception('ID de usuario requerido');
     }
 
-    // Preparar consulta SQL
     $sql = "SELECT Id, nombre, estado, perfil, mail FROM Vendedores WHERE Id = ?";
     $stmt = $connection->prepare($sql);
     
@@ -166,9 +185,8 @@ try {
     $stmt->bind_param("s", $userId);
     $stmt->execute();
     
-    // Usar bind_result y fetch en lugar de get_result()
     $stmt->bind_result($id, $nombre, $estado, $perfil, $mail);
-    $stmt->store_result(); // Almacenar el resultado para poder usar num_rows
+    $stmt->store_result(); 
 
     if ($stmt->num_rows === 1) {
         $stmt->fetch();
@@ -180,13 +198,11 @@ try {
             'mail'   => $mail
         ];
         
-        // Verificar que el usuario esté activo
         if ($user['estado'] == 0) {
             error_log("verify.php: Usuario inactivo: " . $userId);
             throw new Exception('Usuario inactivo');
         }
         
-        // Usuario válido
         $response = [
             'success' => true,
             'message' => 'Usuario válido',
@@ -200,7 +216,6 @@ try {
         error_log("verify.php: Verificación exitosa para userId: " . $userId);
         
     } else {
-        // Usuario no encontrado
         $response = [
             'success' => false,
             'message' => 'Usuario no encontrado'
@@ -216,10 +231,9 @@ try {
         'message' => $e->getMessage()
     ];
     
-    // Log del error para debugging
     error_log("verify.php: Excepción capturada: " . $e->getMessage());
 }
 
-// Enviar respuesta
 echo json_encode($response);
 error_log("verify.php: Respuesta enviada.");
+?>

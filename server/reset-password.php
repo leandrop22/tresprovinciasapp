@@ -4,15 +4,15 @@ ini_set("log_errors", 1); // Habilitar el registro de errores
 ini_set("error_log", "/tmp/php-error.log"); // Ruta al archivo de log de errores
 error_reporting(E_ALL); // Reportar todos los errores
 
-require_once 'config.php';
-require_once 'database.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/database.php';
+
 
 $token = isset($_GET['token']) ? trim($_GET['token']) : '';
 $error = '';
 $success = '';
 
-// Log de inicio de la petición
-error_log("reset-password.php: Petición recibida. Token: " . $token);
+error_log("reset-password.php: Petición recibida. Token: " . ($token ? 'Sí' : 'No'));
 
 // Procesar formulario de reset
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $newPassword = $_POST['new_password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
     
-    error_log("reset-password.php: Procesando formulario POST. Token: " . $token);
+    error_log("reset-password.php: Procesando formulario POST. Token: " . ($token ? 'Sí' : 'No'));
     
     try {
         if (empty($newPassword) || empty($confirmPassword)) {
@@ -35,6 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('La contraseña debe tener al menos 6 caracteres');
         }
         
+        // CORRECCIÓN: Hashear el token antes de la consulta
+        $tokenHash = hash('sha256', $token); 
+        
         $db = new Database();
         $connection = $db->getConnection();
         error_log("reset-password.php: Conexión a la base de datos establecida.");
@@ -48,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('Error en la preparación de la consulta');
         }
         
-        $stmt->bind_param("s", $token);
+        $stmt->bind_param("s", $tokenHash); // Usar $tokenHash
         $stmt->execute();
         
         $stmt->bind_result($userId);
@@ -75,14 +78,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 error_log("reset-password.php: Contraseña actualizada exitosamente para usuario: " . $userId);
             } else {
                 error_log("reset-password.php: No se pudo actualizar la contraseña para usuario: " . $userId);
-                throw new Exception('Error al actualizar la contraseña');
+                throw new Exception('Error al actualizar la contraseña. Intente nuevamente.');
             }
             
             $updateStmt->close();
             
         } else {
-            error_log("reset-password.php: Token inválido o expirado: " . $token);
-            throw new Exception('Token inválido o expirado');
+            error_log("reset-password.php: Token inválido o expirado: " . ($token ? 'Sí' : 'No'));
+            throw new Exception('Token inválido o expirado. Vuelva a solicitar la recuperación.');
         }
         
         $stmt->close();
@@ -96,6 +99,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Verificar que el token sea válido al cargar la página
 if (!empty($token) && empty($error) && empty($success)) {
     try {
+        // CORRECCIÓN: Hashear el token antes de la consulta
+        $tokenHash = hash('sha256', $token); 
+        
         $db = new Database();
         $connection = $db->getConnection();
         
@@ -107,15 +113,15 @@ if (!empty($token) && empty($error) && empty($success)) {
             throw new Exception('Error al verificar token');
         }
         
-        $stmt->bind_param("s", $token);
+        $stmt->bind_param("s", $tokenHash); // Usar $tokenHash
         $stmt->execute();
         $stmt->store_result();
         
         if ($stmt->num_rows === 0) {
             $error = 'Token inválido o expirado';
-            error_log("reset-password.php: Token inválido en verificación inicial: " . $token);
+            error_log("reset-password.php: Token inválido en verificación inicial: " . ($token ? 'Sí' : 'No'));
         } else {
-            error_log("reset-password.php: Token válido en verificación inicial: " . $token);
+            error_log("reset-password.php: Token válido en verificación inicial.");
         }
         
         $stmt->close();
@@ -127,7 +133,7 @@ if (!empty($token) && empty($error) && empty($success)) {
 }
 
 if (empty($token)) {
-    $error = 'Token requerido';
+    $error = 'Token de recuperación requerido';
     error_log("reset-password.php: Token no proporcionado");
 }
 ?>
@@ -161,6 +167,20 @@ if (empty($token)) {
         .success-content .icon-circle {
             background: linear-gradient(135deg, #10b981 0%, #059669 100%);
             box-shadow: 0 8px 16px rgba(16, 185, 129, 0.3);
+        }
+        /* Botón de volver al login con estilo link */
+        .btn-link {
+            background: none;
+            color: #3b82f6;
+            text-decoration: none;
+            padding: 0.75rem 1rem;
+            margin-top: 0.5rem;
+            display: block;
+            text-align: center;
+            font-weight: 500;
+        }
+        .btn-link:hover {
+            text-decoration: underline;
         }
     </style>
 </head>
@@ -218,7 +238,7 @@ if (empty($token)) {
                             </button>
                         </form>
                         
-                        <a href="/" class="btn btn-link">Volver al Login</a>
+                        <a href="/" class="btn-link">Volver al Login</a>
                     <?php else: ?>
                         <a href="/" class="btn btn-primary">Volver al Login</a>
                     <?php endif; ?>
