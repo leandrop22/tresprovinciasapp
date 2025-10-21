@@ -43,7 +43,7 @@ try {
         $token_from_cookie = false;
     }
     
-    error_log("verify.php: Datos recibidos - userId: " . $userId . " | token: " . ($token ? 'sí' : 'no')); 
+    error_log("verify.php: Datos recibidos - userId: " . $userId . " | token: " . ($token ? 'presente' : 'ausente') . " | desde cookie: " . ($token_from_cookie ? 'sí' : 'no')); 
     
     $db = new Database();
     $connection = $db->getConnection();
@@ -79,8 +79,9 @@ try {
             }
 
             // Lógica de la cookie (Secure flag)
-            $isSecure = !IS_LOCAL; // Usar la constante IS_LOCAL
-            $cookieDomain = IS_LOCAL ? '' : '.tresprovinciassa.com.ar'; 
+            $appScheme = parse_url(APP_URL, PHP_URL_SCHEME) ?: '';
+            $isSecure = ($appScheme === 'https') || (isset($_SERVER['HTTP_HOST']) && !in_array($_SERVER['HTTP_HOST'], ['localhost', '127.0.0.1']));
+            $cookieDomain = (strpos(APP_URL, 'localhost') !== false || strpos(APP_URL, '127.0.0.1') !== false) ? '' : '.tresprovinciassa.com.ar'; 
 
             // Si el token vino por body (Google/recuperación) lo invalidamos y generamos uno de sesión.
             if (empty($token_from_cookie)) {

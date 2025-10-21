@@ -1,4 +1,6 @@
 // Configuración de la aplicación
+// console.log('%c🚀 TPApp v20251021-fix CARGADO', 'background: #3b82f6; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
+
 const CONFIG = {
     API_BASE_URL: `${window.location.origin}/tresprovinciasapp/server`,
     STORAGE_KEY: 'tpapp_user'
@@ -20,6 +22,7 @@ const elements = {
     forgotPasswordScreen: document.getElementById('forgot-password-screen'),
     mainAppScreen: document.getElementById('main-app-screen'),
     sidebarLogo: document.getElementById('sidebar-logo'),
+    sidebarLogoWrapper: document.getElementById('sidebar-logo-wrapper'),
     loginForm: document.getElementById('login-form'),
     userIdInput: document.getElementById('userId'),
     passwordInput: document.getElementById('password'),
@@ -87,7 +90,7 @@ const utils = {
             target.style.display = 'block';
         }
         appState.currentScreen = screenName;
-        console.log('Pantalla actual:', screenName);
+        // console.log('Pantalla actual:', screenName);
     },
 
     showAlert(type, message, screen = 'login') {
@@ -319,8 +322,14 @@ const api = {
         return await this.request('forgot-password.php', {
             body: JSON.stringify({
                 userInput: userInput.trim()
-            })
-        , timeout: 10000
+            }),
+            timeout: 10000
+        });
+    },
+
+    async logout() {
+        return await this.request('logout.php', {
+            body: JSON.stringify({})
         });
     }
 };
@@ -420,12 +429,26 @@ const handlers = {
 
     async handleLogout() {
         try {
+            // console.log('🚪 handleLogout: Iniciando cierre de sesión...');
+            
+            // Primero llamar al endpoint de logout para invalidar el token y eliminar la cookie
+            try {
+                const logoutResult = await api.logout();
+                // console.log('🚪 handleLogout: Respuesta del servidor:', logoutResult);
+            } catch (logoutError) {
+                // console.error('⚠️ handleLogout: Error al llamar logout.php (continuando):', logoutError);
+            }
+
+            // Limpiar localStorage y estado local
             utils.removeUser();
             appState.user = null;
             appState.isLoggedIn = false;
+            
             // Limpiar caches y storage para asegurar logout completo
             try { caches.keys().then(keys => keys.forEach(k => caches.delete(k))); } catch(e) {}
             try { sessionStorage.clear(); } catch(e) {}
+
+            // console.log('✅ handleLogout: Estado local limpiado');
 
             if (elements.quotationCardsContainer) {
                 elements.quotationCardsContainer.classList.remove('hidden');
@@ -440,15 +463,22 @@ const handlers = {
             }, 300);
 
             // Forzar recarga para limpiar cualquier estado en memoria
-            setTimeout(() => { window.location.reload(); }, 600);
+            // console.log('🔄 handleLogout: Recargando página en 800ms...');
+            setTimeout(() => { 
+                // console.log('🔄 Recargando ahora...');
+                window.location.reload(true); // true fuerza recarga desde servidor
+            }, 800);
 
         } catch (error) {
-            console.error('Error en logout:', error);
+            // console.error('❌ handleLogout: Error en logout:', error);
+            // Intentar recargar de todas formas
+            setTimeout(() => { window.location.reload(true); }, 800);
         }
     },
 
     async checkAuth() {
         try {
+            // console.log('🔐 checkAuth: Iniciando verificación de autenticación...');
             const url = new URL(window.location.href);
             let token = null;
 
@@ -464,6 +494,7 @@ const handlers = {
             }
 
             if (token) {
+                // console.log('🎫 checkAuth: Token encontrado en URL, verificando...');
                 const tRes = await api.verifyByToken(token);
                 if (tRes.success && tRes.user) {
                     appState.user = tRes.user;
@@ -481,46 +512,69 @@ const handlers = {
 
             const savedUser = utils.getUser();
             if (savedUser) {
+                // console.log('👤 checkAuth: Usuario encontrado en localStorage, verificando...');
                 const result = await api.verify(savedUser.id); 
                 if (result.success) {
                     appState.user = result.user;
                     appState.isLoggedIn = true;
                     utils.displayUser(result.user);
                     utils.showScreen('mainApp');
+                    return;
                 } else {
+                    // console.log('❌ checkAuth: Usuario en localStorage inválido, eliminando...');
                     utils.removeUser();
-                    utils.showScreen('login');
                 }
-            } else {
-                utils.showScreen('login');
             }
+
+            // Si no hay usuario en localStorage, intentar verificar con cookie
+            // console.log('🍪 checkAuth: No hay usuario en localStorage, intentando con cookie...');
+            try {
+                const cookieResult = await api.request('verify.php', {
+                    body: JSON.stringify({})
+                });
+                
+                // console.log('🍪 checkAuth: Respuesta de verify con cookie:', cookieResult);
+                
+                if (cookieResult.success && cookieResult.user) {
+                    // console.log('✅ checkAuth: Sesión válida encontrada con cookie');
+                    appState.user = cookieResult.user;
+                    appState.isLoggedIn = true;
+                    utils.saveUser(cookieResult.user);
+                    utils.displayUser(cookieResult.user);
+                    utils.showScreen('mainApp');
+                    return;
+                }
+            } catch (cookieError) {
+                // console.log('❌ checkAuth: Error verificando con cookie:', cookieError);
+            }
+
+            // Si llegamos aquí, no hay sesión válida
+            // console.log('🔓 checkAuth: No hay sesión válida, mostrando login');
+            utils.showScreen('login');
+            
         } catch (error) {
-            console.error('Error verificando autenticación:', error);
+            // console.error('❌ checkAuth: Error verificando autenticación:', error);
             utils.showScreen('login');
         } finally {
             appState.isLoading = false;
         }
     },
 
-    toggleMenu() {
-        if (elements.mainNav) {
-            elements.mainNav.classList.toggle('active');
-        }
-    },
+    // toggleMenu ya no se usa - el menú móvil se maneja en mobile-nav.js
     
     handleCotizarVida() {
         // activar item en sidebar
         document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
         const el = document.getElementById('cotizar-vida'); if (el) el.classList.add('active');
         utils.loadModule('vida');
-        if (elements.mainNav) elements.mainNav.classList.remove('active'); 
+        if (window.closeMobileMenu) window.closeMobileMenu();
     },
 
     handleCotizarSepelio() {
         document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
         const el = document.getElementById('cotizar-sepelio'); if (el) el.classList.add('active');
         utils.loadModule('sepelio');
-        if (elements.mainNav) elements.mainNav.classList.remove('active'); 
+        if (window.closeMobileMenu) window.closeMobileMenu();
     }
 
     ,
@@ -542,12 +596,14 @@ const handlers = {
             </div>
         `;
         if (elements.contentArea) elements.contentArea.innerHTML = html;
+        if (window.closeMobileMenu) window.closeMobileMenu();
     }
 };
 
 // Inicialización de la aplicación
 function initApp() {
-    console.log('Iniciando TPApp...');
+    // console.log('%c🚀 TPApp INICIALIZADA - v20251021', 'background: #10b981; color: white; padding: 8px 16px; font-size: 14px; font-weight: bold;');
+    // console.log('Iniciando TPApp...');
     
     // Verificar que los elementos críticos existen
     if (!elements.loadingScreen || !elements.loginScreen || !elements.mainAppScreen) {
@@ -574,9 +630,9 @@ function initApp() {
     if (elements.logoutBtnMain) {
         elements.logoutBtnMain.addEventListener('click', handlers.handleLogout);
     }
-    if (elements.menuToggle) {
-        elements.menuToggle.addEventListener('click', handlers.toggleMenu);
-    }
+    // El menú móvil se maneja completamente en mobile-nav.js
+    // No agregar listener aquí para evitar doble click
+    
     if (elements.cotizarVida) {
         elements.cotizarVida.addEventListener('click', handlers.handleCotizarVida);
     }
@@ -585,7 +641,63 @@ function initApp() {
     }
     // Sidebar profile
     const miPerfilEl = document.getElementById('mi-perfil');
-    if (miPerfilEl) miPerfilEl.addEventListener('click', handlers.handleMiPerfil);
+    if (miPerfilEl) {
+        miPerfilEl.addEventListener('click', handlers.handleMiPerfil);
+        // console.log('✅ Listener Mi Perfil agregado');
+    }
+
+    // Click en logo de sidebar para volver a la pantalla principal (funciona en mobile y desktop)
+    const logoWrapper = document.getElementById('sidebar-logo-wrapper');
+    const logoImg = document.getElementById('sidebar-logo');
+    
+    // console.log('🔍 Debug logo:', {
+    //     wrapperExists: !!logoWrapper,
+    //     imgExists: !!logoImg
+    // });
+    
+    if (logoWrapper) {
+        logoWrapper.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            // console.log('🏠 Logo WRAPPER clickeado - Volviendo al dashboard');
+            
+            // Reset a pantalla principal con héroe
+            if (elements.contentArea) {
+                const user = appState.user || utils.getUser() || {};
+                elements.contentArea.innerHTML = `
+                    <div class="hero" id="hero-area">
+                        <div class="hero-inner">
+                            <img src="assets/logocompleto.png" alt="Tres Provincias" class="hero-logo" onerror="this.style.display='none'">
+                            <h1>Bienvenido, <span id="welcome-user-name-2">${user.nombre || ''}</span></h1>
+                            <p>Selecciona una opción del menú para comenzar.</p>
+                        </div>
+                    </div>
+                    <div class="user-box">
+                        <h3>Tus datos:</h3>
+                        <div class="user-info-main">
+                            <div class="info-row"><div class="info-label">ID:</div><div class="info-value">${user.id || '-'}</div></div>
+                            <div class="info-row"><div class="info-label">Nombre:</div><div class="info-value">${user.nombre || '-'}</div></div>
+                            <div class="info-row"><div class="info-label">Perfil:</div><div class="info-value">${user.perfil || '-'}</div></div>
+                            <div class="info-row"><div class="info-label">Email:</div><div class="info-value">${user.mail || '-'}</div></div>
+                        </div>
+                    </div>
+                `;
+                // console.log('✅ Contenido del dashboard restaurado');
+            }
+            
+            // Quitar clase active de todos los items del menú
+            document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
+            
+            // Cerrar menú móvil si está abierto
+            if (window.closeMobileMenu) {
+                window.closeMobileMenu();
+                // console.log('✅ Menú móvil cerrado');
+            }
+        });
+        // console.log('✅ Event listener agregado al logo wrapper');
+    } else {
+        console.error('❌ No se encontró el wrapper del logo');
+    }
 
     // Manejar tecla Enter
     if (elements.userIdInput) {
@@ -609,7 +721,7 @@ function initApp() {
         handlers.checkAuth();
     }, 1000); 
 
-    console.log('TPApp inicializada correctamente');
+    // console.log('TPApp inicializada correctamente');
 }
 
 if (document.readyState === 'loading') {

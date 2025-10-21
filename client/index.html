@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tres Provincias Vendedores</title>
-  <link rel="stylesheet" href="styles.css?v=20251020-2" />
+  <link rel="stylesheet" href="styles.css?v=20251021-fix" />
   <link
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
     rel="stylesheet"
@@ -106,7 +106,9 @@
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-header">
-          <img src="assets/logo.png" alt="Logo" class="sidebar-logo" id="sidebar-logo" onerror="this.style.display='none'" title="Ir al inicio">
+          <div class="sidebar-logo-wrapper" id="sidebar-logo-wrapper" title="Volver al inicio">
+            <img src="assets/logo.png" alt="Logo" class="sidebar-logo" id="sidebar-logo" onerror="this.style.display='none'">
+          </div>
         </div>
         <nav class="sidebar-nav">
           <ul>
@@ -118,6 +120,7 @@
       </aside>
       <div class="main-area">
         <header class="main-topbar">
+          <button id="menu-toggle" class="menu-toggle" aria-label="Abrir menú"><i class="fas fa-bars"></i></button>
           <div class="topbar-title"><h2>PORTAL VENDEDORES</h2></div>
           <div class="topbar-user">  <button id="logout-btn-main" class="link-btn">Cerrar sesión</button></div>
         </header>
@@ -156,7 +159,8 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="mobile-nav.js?v=20251021-fix"></script>
+  <script src="app.js?v=20251021-fix"></script>
 </body>
 
 </html>

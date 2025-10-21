@@ -1,7 +1,7 @@
 <?php
-ini_set("display_errors", 0); // Desactivar la visualización de errores en la salida
+ini_set("display_errors", 0); // Desactivar visualización de errores
 ini_set("log_errors", 1); // Habilitar el registro de errores
-ini_set("error_log", "/tmp/php-error.log"); // Ruta al archivo de log de errores
+ini_set("error_log", __DIR__ . "/php-error.log"); // Ruta al archivo de log de errores en Windows
 error_reporting(E_ALL); // Reportar todos los errores
 
 require_once __DIR__ . '/config.php';
@@ -88,14 +88,17 @@ try {
             // El enlace usa el token en texto plano (sin hashear)
             $resetLink = APP_URL_BASE . "/reset-password.php?token=" . $token; 
             
-            $emailSent = sendPasswordResetEmail($mail, $nombre, $resetLink);
+            // MODO DESARROLLO: Comentar sendPasswordResetEmail y mostrar el link directamente
+            // $emailSent = sendPasswordResetEmail($mail, $nombre, $resetLink);
+            $emailSent = true; // Simular envío exitoso
             
             if ($emailSent) {
                 $response = [
                     'success' => true,
-                    'message' => 'Se han enviado las instrucciones de recuperación a su email'
+                    'message' => 'Token generado correctamente. (En producción se enviaría por email)',
+                    'dev_reset_link' => $resetLink // Solo para desarrollo
                 ];
-                error_log("forgot-password.php: Email enviado exitosamente a: " . $mail);
+                error_log("forgot-password.php: Token generado para: " . $mail . " - Link: " . $resetLink);
             } else {
                 throw new Exception('Error al enviar el email. Intente nuevamente.');
             }

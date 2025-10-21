@@ -89,11 +89,13 @@ if (empty($_GET['code'])) {
             $stmt2->bind_param("si", $sub, $row['Id']);
             $stmt2->execute();
             $stmt2->close();
+            error_log('callback.php: google_sub vinculado para usuario Id: ' . $row['Id']);
         } else {
             error_log('DB prepare failed (update google_sub): ' . $conn->error);
         }
     }
     $userId = (int)$row['Id'];
+    error_log('callback.php: Usuario existente encontrado - Id: ' . $userId . ', estado: ' . $row['estado']);
  } else {
     // Crear usuario nuevo
     $perfilDefault = 1;
@@ -114,6 +116,7 @@ if (empty($_GET['code'])) {
     }
     $userId = (int)$conn->insert_id;
     $stmt3->close();
+    error_log('callback.php: Nuevo usuario creado - Id: ' . $userId . ', email: ' . $email);
  }
 
 // Generar token corto como los de recovery (usado aquí como token de sesión)
@@ -142,40 +145,62 @@ if (empty($_GET['code'])) {
  $appScheme = parse_url(APP_URL, PHP_URL_SCHEME) ?: '';
  $isSecure = ($appScheme === 'https') || (isset($_SERVER['HTTP_HOST']) && !in_array($_SERVER['HTTP_HOST'], ['localhost', '127.0.0.1']));
 
+ // En localhost, no usar dominio específico
+ $cookieDomain = '';
+ if (strpos(APP_URL, 'localhost') === false && strpos(APP_URL, '127.0.0.1') === false) {
+    $cookieDomain = '.tresprovinciassa.com.ar';
+ }
+
+ error_log('callback.php: Estableciendo cookie - isSecure: ' . ($isSecure ? 'true' : 'false') . ', domain: ' . $cookieDomain);
+
  // Intentar setcookie (compatibilidad PHP). El sexto parámetro es secure.
- @setcookie($cookieName, $cookieValue, time() + $maxAge, '/', '', $isSecure, true);
+ @setcookie($cookieName, $cookieValue, time() + $maxAge, '/', $cookieDomain, $isSecure, true);
 
  // Preparar header Set-Cookie manualmente para SameSite (y solo incluir Secure si corresponde)
  $cookieHeader = rawurlencode($cookieName) . '=' . rawurlencode($cookieValue) . '; Path=/; Max-Age=' . $maxAge . '; HttpOnly; SameSite=Lax';
+ if ($cookieDomain) {
+    $cookieHeader .= '; Domain=' . $cookieDomain;
+ }
  if ($isSecure) {
     $cookieHeader .= '; Secure';
  }
  header('Set-Cookie: ' . $cookieHeader);
+ error_log('callback.php: Cookie header: ' . $cookieHeader);
 
 // En lugar de redirigir directamente, devolvemos una página intermedia que
 // realizará una llamada a verify.php usando la cookie HttpOnly que acabamos de setear.
 // De esta forma el frontend no recibe el token en la URL y la verificación se hace automáticamente.
 
- $appIndex = APP_URL . '/index.html';
+ $appIndex = APP_URL . '/client/index.html';
  // Salida HTML mínima
  header('Content-Type: text/html; charset=utf-8');
+ error_log('callback.php: Redirigiendo a index.html para userId: ' . $userId);
  echo '<!doctype html><html><head><meta charset="utf-8"><title>Redirigiendo...</title></head><body>'; 
  echo '<p>Redirigiendo, espere...</p>';
  echo '<script>
  (async function(){
+    // console.log("callback.php: Verificando sesión con cookie...");
     try {
        // Llamar a verify.php sin cuerpo; la cookie session_token será enviada automáticamente (same-origin)
-       const res = await fetch("' . (APP_URL . '/verify.php') . '", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+       const res = await fetch("' . (APP_URL . '/server/verify.php') . '", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
        const data = await res.json();
+       // console.log("callback.php: Respuesta de verify:", data);
        if (data && data.success) {
+          // console.log("callback.php: Sesión verificada, redirigiendo a app...");
+          // Guardar usuario en localStorage antes de redirigir
+          if (data.user) {
+             localStorage.setItem("tpapp_user", JSON.stringify(data.user));
+             // console.log("callback.php: Usuario guardado en localStorage");
+          }
           // Redirigir a aplicación
           window.location.href = "' . $appIndex . '";
        } else {
+          console.error("callback.php: Error en verify:", data.message);
           // Si falla, ir al login y mostrar mensaje (fallback simple)
           window.location.href = "' . $appIndex . '";
        }
     } catch (e) {
-       console.error(e);
+       console.error("callback.php: Error en fetch:", e);
        window.location.href = "' . $appIndex . '";
     }
  })();
