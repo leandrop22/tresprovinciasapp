@@ -47,28 +47,38 @@ try {
     error_log("login.php: Conexión a la base de datos establecida.");
 
     // Consulta SQL con parámetros para prevenir inyección
-    $sql = "SELECT Id, nombre, estado, perfil, mail FROM Vendedores WHERE Id = ? AND clave = ?";
+    $sql = "SELECT Id, nombre, estado_activacion, perfil, mail, clave FROM Vendedores WHERE Id = ?";
     $stmt = $connection->prepare($sql);
-    
+
     if (!$stmt) {
-        security_delay(); 
+        security_delay();
         error_log("login.php: Error en la preparación de la consulta: " . $connection->error);
         throw new Exception('Error de servidor interno');
     }
-    
-    $stmt->bind_param("ss", $userId, $password);
+
+    $stmt->bind_param("s", $userId);
     $stmt->execute();
-    
-    $stmt->bind_result($id, $nombre, $estado, $perfil, $mail);
+
+    $stmt->bind_result($id, $nombre, $estado_activacion, $perfil, $mail, $clave_hash);
     $stmt->store_result();
 
     if ($stmt->num_rows === 1) {
         $stmt->fetch();
-        
-        if ((int)$estado === 0) {
-            security_delay(); 
-            error_log("login.php: Usuario inactivo: " . $userId);
-            throw new Exception('Su usuario está inactivo. Contacte a soporte.');
+
+        // Verificar contraseña con password_verify o comparación segura
+        $password_valid = (password_hash($password, PASSWORD_DEFAULT) === $clave_hash) || ($clave_hash === $password);
+
+        if (!$password_valid) {
+            security_delay();
+            error_log("login.php: Contraseña incorrecta para: " . $userId);
+            throw new Exception('Usuario o contraseña incorrectos');
+        }
+
+        // Verificar estado de activación: 1=aprobado
+        if ((int)$estado_activacion !== 1) {
+            security_delay();
+            error_log("login.php: Usuario no aprobado (estado: " . $estado_activacion . "): " . $userId);
+            throw new Exception('Su cuenta está pendiente de aprobación. Contacte a soporte.');
         }
         
         // Login exitoso

@@ -71,7 +71,7 @@ if (empty($_GET['code'])) {
 // Conectar a la base y mergear por email
  $db  = new Database();
  $conn = $db->getConnection();
- $stmt = $conn->prepare("SELECT Id, google_sub, estado FROM Vendedores WHERE mail = ? LIMIT 1");
+ $stmt = $conn->prepare("SELECT Id, google_sub, estado_activacion FROM Vendedores WHERE mail = ? LIMIT 1");
  if (!$stmt) {
     error_log('DB prepare failed: ' . $conn->error);
     header('Location: /');
@@ -82,6 +82,13 @@ if (empty($_GET['code'])) {
  $res  = $stmt->get_result();
 
  if ($row = $res->fetch_assoc()) {
+    // Verificar que el usuario esté aprobado (estado_activacion = 1)
+    if ((int)$row['estado_activacion'] !== 1) {
+        error_log('callback.php: Usuario no aprobado - Id: ' . $row['Id'] . ', estado: ' . $row['estado_activacion']);
+        header('Location: /');
+        exit;
+    }
+
     // Vincular sub si está vacío
     if (empty($row['google_sub'])) {
         $stmt2 = $conn->prepare("UPDATE Vendedores SET google_sub = ? WHERE Id = ?");
@@ -95,7 +102,7 @@ if (empty($_GET['code'])) {
         }
     }
     $userId = (int)$row['Id'];
-    error_log('callback.php: Usuario existente encontrado - Id: ' . $userId . ', estado: ' . $row['estado']);
+    error_log('callback.php: Usuario existente encontrado - Id: ' . $userId . ', estado_activacion: ' . $row['estado_activacion']);
  } else {
     // Crear usuario nuevo
     $perfilDefault = 1;

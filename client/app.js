@@ -1,6 +1,26 @@
-// Configuración de la aplicación
-// console.log('%c🚀 TPApp v20251021-fix CARGADO', 'background: #3b82f6; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
+// ── Theme management ─────────────────────────────────────────────
+const THEME_KEY = 'tp_theme';
 
+function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY) || 'dark';
+    applyTheme(saved);
+}
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(THEME_KEY, theme);
+    const icon = document.getElementById('theme-icon');
+    if (icon) {
+        icon.className = theme === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
+    }
+}
+
+function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+}
+
+// Configuración de la aplicación
 const CONFIG = {
     API_BASE_URL: `${window.location.origin}/tresprovinciasapp/server`,
     STORAGE_KEY: 'tpapp_user'
@@ -54,6 +74,7 @@ const elements = {
     menuToggle: document.getElementById('menu-toggle'),
     mainNav: document.getElementById('main-nav'),
     logoutBtnMain: document.getElementById('logout-btn-main'),
+    themeToggle: document.getElementById('theme-toggle'),
     welcomeUserName: document.getElementById('welcome-user-name'),
     userIdMain: document.getElementById('user-id-main'),
     userNameFull: document.getElementById('user-name-full'),
@@ -62,7 +83,6 @@ const elements = {
     userEmailRowMain: document.getElementById('user-email-row-main'),
     
     contentArea: document.getElementById('content-area'),
-    gotoMainBtn: document.getElementById('goto-main-btn'),
     quotationCardsContainer: document.getElementById('quotation-cards'),
     cotizarVida: document.getElementById('cotizar-vida'),
     cotizarSepelio: document.getElementById('cotizar-sepelio')
@@ -87,7 +107,9 @@ const utils = {
         else if (screenName === 'mainApp') target = elements.mainAppScreen;
         if (target) {
             target.classList.remove('hidden');
-            target.style.display = 'block';
+            // Auth screens y loading necesitan flex para centrar su contenido
+            const flexScreens = ['loading', 'login', 'forgotPassword'];
+            target.style.display = flexScreens.includes(screenName) ? 'flex' : 'block';
         }
         appState.currentScreen = screenName;
         // console.log('Pantalla actual:', screenName);
@@ -217,7 +239,7 @@ const utils = {
     },
     
     async loadModule(moduleName) {
-        const moduleUrl = `./moduls/${moduleName}.js`; 
+        const moduleUrl = `./moduls/${moduleName}.js?v=20250716c`;
         
         try {
             if (elements.contentArea) {
@@ -477,8 +499,14 @@ const handlers = {
     },
 
     async checkAuth() {
+        // Failsafe: si algo falla o el servidor tarda demasiado, mostrar login
+        const failsafe = setTimeout(() => {
+            if (appState.currentScreen === 'loading') {
+                utils.showScreen('login');
+            }
+        }, 5000);
+
         try {
-            // console.log('🔐 checkAuth: Iniciando verificación de autenticación...');
             const url = new URL(window.location.href);
             let token = null;
 
@@ -488,23 +516,16 @@ const handlers = {
                     try { token = decodeURIComponent(m[1]); } catch (e) { token = m[1]; }
                 }
             }
-
-            if (!token) {
-                token = url.searchParams.get('t');
-            }
+            if (!token) token = url.searchParams.get('t');
 
             if (token) {
-                // console.log('🎫 checkAuth: Token encontrado en URL, verificando...');
                 const tRes = await api.verifyByToken(token);
                 if (tRes.success && tRes.user) {
                     appState.user = tRes.user;
                     appState.isLoggedIn = true;
                     utils.saveUser(tRes.user);
                     utils.displayUser(tRes.user);
-
-                    const newUrl = url.origin + url.pathname;
-                    window.history.replaceState({}, '', newUrl);
-
+                    window.history.replaceState({}, '', url.origin + url.pathname);
                     utils.showScreen('mainApp');
                     return;
                 }
@@ -512,50 +533,50 @@ const handlers = {
 
             const savedUser = utils.getUser();
             if (savedUser) {
-                // console.log('👤 checkAuth: Usuario encontrado en localStorage, verificando...');
-                const result = await api.verify(savedUser.id); 
-                if (result.success) {
-                    appState.user = result.user;
-                    appState.isLoggedIn = true;
-                    utils.displayUser(result.user);
-                    utils.showScreen('mainApp');
-                    return;
-                } else {
-                    // console.log('❌ checkAuth: Usuario en localStorage inválido, eliminando...');
-                    utils.removeUser();
+                try {
+                    const result = await api.request('verify.php', {
+                        body: JSON.stringify({ userId: savedUser.id }),
+                        timeout: 4000
+                    });
+                    if (result.success) {
+                        appState.user = result.user;
+                        appState.isLoggedIn = true;
+                        utils.displayUser(result.user);
+                        utils.showScreen('mainApp');
+                        return;
+                    }
+                } catch {
+                    // servidor lento o caído — continuar
+                }
+                utils.removeUser();
+            }
+
+            // Verificar con cookie de sesión (Google login)
+            if (document.cookie.includes('session_token')) {
+                try {
+                    const cookieResult = await api.request('verify.php', {
+                        body: JSON.stringify({}),
+                        timeout: 4000
+                    });
+                    if (cookieResult.success && cookieResult.user) {
+                        appState.user = cookieResult.user;
+                        appState.isLoggedIn = true;
+                        utils.saveUser(cookieResult.user);
+                        utils.displayUser(cookieResult.user);
+                        utils.showScreen('mainApp');
+                        return;
+                    }
+                } catch {
+                    // sin sesión válida
                 }
             }
 
-            // Si no hay usuario en localStorage, intentar verificar con cookie
-            // console.log('🍪 checkAuth: No hay usuario en localStorage, intentando con cookie...');
-            try {
-                const cookieResult = await api.request('verify.php', {
-                    body: JSON.stringify({})
-                });
-                
-                // console.log('🍪 checkAuth: Respuesta de verify con cookie:', cookieResult);
-                
-                if (cookieResult.success && cookieResult.user) {
-                    // console.log('✅ checkAuth: Sesión válida encontrada con cookie');
-                    appState.user = cookieResult.user;
-                    appState.isLoggedIn = true;
-                    utils.saveUser(cookieResult.user);
-                    utils.displayUser(cookieResult.user);
-                    utils.showScreen('mainApp');
-                    return;
-                }
-            } catch (cookieError) {
-                // console.log('❌ checkAuth: Error verificando con cookie:', cookieError);
-            }
-
-            // Si llegamos aquí, no hay sesión válida
-            // console.log('🔓 checkAuth: No hay sesión válida, mostrando login');
             utils.showScreen('login');
-            
+
         } catch (error) {
-            // console.error('❌ checkAuth: Error verificando autenticación:', error);
             utils.showScreen('login');
         } finally {
+            clearTimeout(failsafe);
             appState.isLoading = false;
         }
     },
@@ -602,6 +623,7 @@ const handlers = {
 
 // Inicialización de la aplicación
 function initApp() {
+    initTheme();
     // console.log('%c🚀 TPApp INICIALIZADA - v20251021', 'background: #10b981; color: white; padding: 8px 16px; font-size: 14px; font-weight: bold;');
     // console.log('Iniciando TPApp...');
     
@@ -629,6 +651,9 @@ function initApp() {
     }
     if (elements.logoutBtnMain) {
         elements.logoutBtnMain.addEventListener('click', handlers.handleLogout);
+    }
+    if (elements.themeToggle) {
+        elements.themeToggle.addEventListener('click', toggleTheme);
     }
     // El menú móvil se maneja completamente en mobile-nav.js
     // No agregar listener aquí para evitar doble click
@@ -667,7 +692,7 @@ function initApp() {
                 elements.contentArea.innerHTML = `
                     <div class="hero" id="hero-area">
                         <div class="hero-inner">
-                            <img src="assets/logocompleto.png" alt="Tres Provincias" class="hero-logo" onerror="this.style.display='none'">
+                            <img src="assets/logo.png" alt="Tres Provincias" class="hero-logo" onerror="this.style.display='none'">
                             <h1>Bienvenido, <span id="welcome-user-name-2">${user.nombre || ''}</span></h1>
                             <p>Selecciona una opción del menú para comenzar.</p>
                         </div>
@@ -719,7 +744,7 @@ function initApp() {
     // Verificar autenticación inicial
     setTimeout(() => {
         handlers.checkAuth();
-    }, 1000); 
+    }, 200);
 
     // console.log('TPApp inicializada correctamente');
 }

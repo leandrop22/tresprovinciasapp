@@ -56,8 +56,8 @@ try {
         // El token enviado por el cliente es el valor en texto; en DB guardamos su hash (sha256)
         $tokenHash = hash('sha256', $token);
 
-        $sqlTok = "SELECT Id, nombre, estado, perfil, mail 
-                   FROM Vendedores 
+        $sqlTok = "SELECT Id, nombre, estado_activacion, perfil, mail
+                   FROM Vendedores
                    WHERE reset_token = ? AND token_expires > NOW()
                    LIMIT 1";
         $stmtTok = $connection->prepare($sqlTok);
@@ -67,15 +67,15 @@ try {
         }
     $stmtTok->bind_param("s", $tokenHash);
         $stmtTok->execute();
-        $stmtTok->bind_result($id, $nombre, $estado, $perfil, $mail);
+        $stmtTok->bind_result($id, $nombre, $estado_activacion, $perfil, $mail);
         $stmtTok->store_result();
 
         if ($stmtTok->num_rows === 1) {
             $stmtTok->fetch();
 
-            if ((int)$estado === 0) {
-                error_log("verify.php: Usuario inactivo (por token): " . $id);
-                throw new Exception('Usuario inactivo');
+            if ((int)$estado_activacion !== 1) {
+                error_log("verify.php: Usuario no aprobado (estado: " . $estado_activacion . "): " . $id);
+                throw new Exception('Su cuenta está pendiente de aprobación');
             }
 
             // Lógica de la cookie (Secure flag)
@@ -175,33 +175,33 @@ try {
         throw new Exception('ID de usuario requerido');
     }
 
-    $sql = "SELECT Id, nombre, estado, perfil, mail FROM Vendedores WHERE Id = ?";
+    $sql = "SELECT Id, nombre, estado_activacion, perfil, mail FROM Vendedores WHERE Id = ?";
     $stmt = $connection->prepare($sql);
-    
+
     if (!$stmt) {
         error_log("verify.php: Error en la preparación de la consulta: " . $connection->error);
         throw new Exception('Error en la preparación de la consulta');
     }
-    
+
     $stmt->bind_param("s", $userId);
     $stmt->execute();
-    
-    $stmt->bind_result($id, $nombre, $estado, $perfil, $mail);
-    $stmt->store_result(); 
+
+    $stmt->bind_result($id, $nombre, $estado_activacion, $perfil, $mail);
+    $stmt->store_result();
 
     if ($stmt->num_rows === 1) {
         $stmt->fetch();
         $user = [
             'Id'     => $id,
             'nombre' => $nombre,
-            'estado' => $estado,
+            'estado_activacion' => $estado_activacion,
             'perfil' => $perfil,
             'mail'   => $mail
         ];
-        
-        if ($user['estado'] == 0) {
-            error_log("verify.php: Usuario inactivo: " . $userId);
-            throw new Exception('Usuario inactivo');
+
+        if ((int)$user['estado_activacion'] !== 1) {
+            error_log("verify.php: Usuario no aprobado (estado: " . $user['estado_activacion'] . "): " . $userId);
+            throw new Exception('Su cuenta está pendiente de aprobación');
         }
         
         $response = [
